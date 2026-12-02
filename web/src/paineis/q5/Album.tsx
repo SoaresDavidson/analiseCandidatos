@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fmt, int, nomeLugar, nomeProprio, pc } from "../../lib/formato";
+import { fmt, int, maiusculaInicial, nomeLugar, nomeProprio, pc } from "../../lib/formato";
 import { noLugar } from "../../lib/uf";
 import { CARGO_NOME, CARGO_PLURAL, type ResumoPartido } from "./calculo";
 import { Figurinha } from "./Figurinha";
@@ -16,8 +16,19 @@ const BORDA_X = 3.7,
 
 /** O pacote de figurinhas: fechado, ele flutua; ao abrir, treme, a ponta rasga e sobe a figurinha do
  *  partido que mais elegeu pela legenda. Depois a figurinha fica à esquerda e os números do partido,
- *  à direita; embaixo, as figurinhas dos outros partidos para trocar. */
-export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: ResumoPartido[] }) {
+ *  à direita; embaixo, as figurinhas dos outros partidos para trocar. Onde a legenda não decidiu
+ *  nenhuma cadeira (`decidiu` falso), o pacote traz os partidos pelo total de votos de legenda. */
+export function Album({
+  D,
+  f,
+  partidos,
+  decidiu,
+}: {
+  D: DadosQ5;
+  f: Filtros;
+  partidos: ResumoPartido[];
+  decidiu: boolean;
+}) {
   const [fase, setFase] = useState<Fase>("fechado");
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const atual = partidos.find(p => p.partido === escolhido) ?? partidos[0];
@@ -38,7 +49,7 @@ export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: Re
   if (!atual)
     return (
       <section className="rounded-caixa bg-[radial-gradient(ellipse_at_50%_20%,#1c2a7a,#070b26)] px-6 py-10 text-center text-[17px] font-semibold text-white">
-        Nenhum {CARGO_NOME[f.cargo]} se elegeu só pela legenda {noLugar(f.uf)} em {f.ano}.
+        Sem votos de legenda para {CARGO_NOME[f.cargo]} {noLugar(f.uf)} em {f.ano}.
       </section>
     );
 
@@ -72,7 +83,9 @@ export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: Re
             </div>
           </div>
           <p className="m-0 max-w-[46ch] text-[16px] text-[#e3e7ff]">
-            Qual partido mais elegeu {CARGO_PLURAL[f.cargo]} graças ao voto de legenda {noLugar(f.uf)}?
+            {decidiu
+              ? `Qual partido mais elegeu ${CARGO_PLURAL[f.cargo]} graças ao voto de legenda ${noLugar(f.uf)}?`
+              : `${maiusculaInicial(noLugar(f.uf))}, em ${f.ano}, a legenda não mudou o dono de nenhuma cadeira de ${CARGO_NOME[f.cargo]}. Qual partido recebeu mais votos só no número?`}
           </p>
           <button
             type="button"
@@ -89,13 +102,14 @@ export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: Re
             <div key={atual.partido} className="figurinha-chega justify-self-center w-[min(330px,70vw)]">
               <Figurinha sigla={atual.partido} ano={f.ano} viva />
             </div>
-            <Numeros D={D} f={f} p={atual} posicao={posicao} total={partidos.length} />
+            <Numeros D={D} f={f} p={atual} posicao={posicao} total={partidos.length} decidiu={decidiu} />
           </div>
 
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[13px] font-bold tracking-[.08em] text-[#c7d0ff] uppercase">
-                As figurinhas deste pacote: {partidos.length} partidos com eleitos pela legenda
+                As figurinhas deste pacote: {partidos.length} partidos com{" "}
+                {decidiu ? "eleitos pela legenda" : "votos de legenda"}
               </span>
               <button
                 type="button"
@@ -112,12 +126,16 @@ export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: Re
                   type="button"
                   onClick={() => setEscolhido(p.partido)}
                   aria-pressed={p.partido === atual.partido}
-                  aria-label={`${p.partido}: ${p.legenda} eleitos pela legenda`}
+                  aria-label={
+                    decidiu
+                      ? `${p.partido}: ${p.legenda} eleitos pela legenda`
+                      : `${p.partido}: ${int(p.votosLegenda)} votos de legenda`
+                  }
                   className="grid w-[84px] flex-none cursor-pointer justify-items-center gap-1 rounded-lg border-0 bg-transparent p-1 text-white opacity-75 hover:opacity-100 aria-pressed:bg-white/15 aria-pressed:opacity-100"
                 >
                   <Figurinha sigla={p.partido} ano={f.ano} className="w-full" />
                   <span className="text-[11.5px] leading-tight">
-                    {i + 1}º · <b>{int(p.legenda)}</b>
+                    {i + 1}º · <b>{decidiu ? int(p.legenda) : curto(p.votosLegenda)}</b>
                   </span>
                 </button>
               ))}
@@ -129,19 +147,26 @@ export function Album({ D, f, partidos }: { D: DadosQ5; f: Filtros; partidos: Re
   );
 }
 
-/** À direita da figurinha: quantos do partido se elegeram pela legenda, e quem são. */
+/** Número de votos curto, para caber embaixo da figurinha e no destaque: "115 mil", "1,2 mi". */
+const curto = (v: number): string =>
+  v >= 1e6 ? `${fmt(v / 1e6, 1)} mi` : v >= 1e4 ? `${fmt(v / 1e3, 0)} mil` : int(v);
+
+/** À direita da figurinha: quantos do partido se elegeram pela legenda, e quem são; ou, onde a
+ *  legenda não decidiu cadeira, quantos votos de legenda o partido recebeu. */
 function Numeros({
   D,
   f,
   p,
   posicao,
   total,
+  decidiu,
 }: {
   D: DadosQ5;
   f: Filtros;
   p: ResumoPartido;
   posicao: number;
   total: number;
+  decidiu: boolean;
 }) {
   const quem = useMemo<AfetadoQ5[]>(() => {
     const iu = f.uf === "TODAS" ? -1 : D.ufs.indexOf(f.uf);
@@ -160,16 +185,21 @@ function Numeros({
       </div>
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
         <span className="text-[clamp(52px,8vw,84px)] leading-[.9] font-extrabold text-[#ffd86b] tabular-nums">
-          {int(p.legenda)}
+          {decidiu ? int(p.legenda) : curto(p.votosLegenda)}
         </span>
         <span className="max-w-[26ch] pb-1.5 text-[16px] leading-snug text-[#e3e7ff]">
-          {p.legenda === 1 ? "eleito" : "eleitos"} que só {p.legenda === 1 ? "entrou" : "entraram"} por causa dos votos
-          de legenda
+          {decidiu
+            ? `${p.legenda === 1 ? "eleito que só entrou" : "eleitos que só entraram"} por causa dos votos de legenda`
+            : `${p.votosLegenda === 1 ? "voto" : "votos"} só no número do partido, sem escolher candidato`}
         </span>
       </div>
       <div className="grid gap-2.5 min-[561px]:grid-cols-3">
         <Fato valor={int(p.eleitos)} rotulo={`${CARGO_PLURAL[f.cargo]} eleitos pelo partido`} />
-        <Fato valor={`${fmt(pc(p.legenda, p.eleitos), 1)}%`} rotulo="deles dependeram da legenda para entrar" />
+        {decidiu ? (
+          <Fato valor={`${fmt(pc(p.legenda, p.eleitos), 1)}%`} rotulo="deles dependeram da legenda para entrar" />
+        ) : (
+          <Fato valor="0" rotulo="cadeiras a mais por causa da legenda: sem ela, o resultado seria o mesmo" />
+        )}
         <Fato
           valor={`${fmt(pc(p.votosLegenda, votos), 1)}%`}
           rotulo={`dos votos do partido foram só no número (${int(p.votosLegenda)})`}

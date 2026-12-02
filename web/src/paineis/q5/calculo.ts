@@ -85,9 +85,8 @@ export interface ResumoPartido {
   votosLegenda: number;
 }
 
-/** Cada partido do filtro somado (os estados juntos), do que mais elegeu pela legenda ao que menos;
- *  no empate, quem tem mais votos de legenda. Só partidos com algum eleito pela legenda. */
-export function resumoPartidos(ps: readonly PartidoQ5[]): ResumoPartido[] {
+/** Cada partido do filtro somado (os estados juntos). */
+function somarPorPartido(ps: readonly PartidoQ5[]): ResumoPartido[] {
   const m = new Map<string, ResumoPartido>();
   for (const p of ps) {
     const x = m.get(p[3]) ?? { partido: p[3], eleitos: 0, legenda: 0, votosNominais: 0, votosLegenda: 0 };
@@ -97,9 +96,23 @@ export function resumoPartidos(ps: readonly PartidoQ5[]): ResumoPartido[] {
     x.votosLegenda += p[7];
     m.set(p[3], x);
   }
-  return [...m.values()]
+  return [...m.values()];
+}
+
+/** Os partidos do filtro, do que mais elegeu pela legenda ao que menos; no empate, quem tem mais
+ *  votos de legenda. Só partidos com algum eleito pela legenda. */
+export function resumoPartidos(ps: readonly PartidoQ5[]): ResumoPartido[] {
+  return somarPorPartido(ps)
     .filter(x => x.legenda > 0)
     .sort((a, b) => b.legenda - a.legenda || b.votosLegenda - a.votosLegenda || a.partido.localeCompare(b.partido));
+}
+
+/** Os partidos do filtro, do que mais recebeu voto de legenda ao que menos. É o que o pacote mostra
+ *  onde a legenda não decidiu nenhuma cadeira. Só partidos com algum voto de legenda. */
+export function partidosPorVotoDeLegenda(ps: readonly PartidoQ5[]): ResumoPartido[] {
+  return somarPorPartido(ps)
+    .filter(x => x.votosLegenda > 0)
+    .sort((a, b) => b.votosLegenda - a.votosLegenda || a.partido.localeCompare(b.partido));
 }
 
 /** Chave de `somasPorFiltro`: cargo, ano e UF ("TODAS" = o país). */

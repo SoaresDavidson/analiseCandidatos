@@ -12,6 +12,7 @@ import {
   CARGO_ROT,
   chaveSoma,
   filtrarPartidos,
+  partidosPorVotoDeLegenda,
   resumoPartidos,
   somar,
   somasPorFiltro,
@@ -39,7 +40,10 @@ function Conteudo({ D }: { D: DadosQ5 }) {
   const somas = useMemo(() => somasPorFiltro(D), [D]);
   const ps = useMemo(() => filtrarPartidos(D, f.cargo, f.ano, f.uf), [D, f.cargo, f.ano, f.uf]);
   const s = useMemo(() => somar(ps), [ps]);
-  const partidos = useMemo(() => resumoPartidos(ps), [ps]);
+  // onde a legenda não decidiu nenhuma cadeira, o pacote mostra quem recebeu mais voto de legenda
+  const comEleitos = useMemo(() => resumoPartidos(ps), [ps]);
+  const porVotos = useMemo(() => partidosPorVotoDeLegenda(ps), [ps]);
+  const decidiu = comEleitos.length > 0;
   const lugar = maiusculaInicial(noLugar(f.uf));
 
   const escolher = (cargo: number, ano: number) => {
@@ -83,19 +87,35 @@ function Conteudo({ D }: { D: DadosQ5 }) {
           {s.eleitos > 0 && (
             <>
               {lugar}, em {f.ano},{" "}
-              <b>
-                {int(s.eleitosLegenda)} dos {int(s.eleitos)}
-              </b>{" "}
-              {CARGO_PLURAL[f.cargo]} eleitos ({fmt(s.pcEleitos)}%) só ganharam a cadeira por causa desses votos, que
-              foram {fmt(s.pcVotos)}% do total.
+              {s.eleitosLegenda > 0 ? (
+                <>
+                  <b>
+                    {int(s.eleitosLegenda)} dos {int(s.eleitos)}
+                  </b>{" "}
+                  {CARGO_PLURAL[f.cargo]} eleitos ({fmt(s.pcEleitos)}%) só{" "}
+                  {s.eleitosLegenda === 1 ? "ganhou" : "ganharam"} a cadeira por causa desses votos, que foram{" "}
+                  {fmt(s.pcVotos)}% do total.
+                </>
+              ) : (
+                <>
+                  esses votos foram {fmt(s.pcVotos)}% do total e <b>não mudaram o dono de nenhuma</b> das{" "}
+                  {int(s.eleitos)} cadeiras: sem eles, os eleitos seriam os mesmos.
+                </>
+              )}
             </>
           )}
         </p>
       </Caixa>
 
-      <Album key={`${f.cargo}|${f.ano}|${f.uf}`} D={D} f={f} partidos={partidos} />
+      <Album
+        key={`album|${f.cargo}|${f.ano}|${f.uf}`}
+        D={D}
+        f={f}
+        partidos={decidiu ? comEleitos : porVotos}
+        decidiu={decidiu}
+      />
 
-      <Trocas key={`${f.cargo}|${f.ano}|${f.uf}`} D={D} f={f} />
+      <Trocas key={`trocas|${f.cargo}|${f.ano}|${f.uf}`} D={D} f={f} />
       <Todas f={f} somas={somas} escolher={escolher} />
 
       <VerMais titulo="De onde vêm os dados e como calculamos">

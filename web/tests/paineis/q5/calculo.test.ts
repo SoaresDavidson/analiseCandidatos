@@ -3,6 +3,7 @@ import {
   anosDoCargo,
   chaveSoma,
   filtrarPartidos,
+  partidosPorVotoDeLegenda,
   porPartido,
   resumoPartidos,
   somar,
@@ -97,5 +98,20 @@ describe("resumoPartidos", () => {
       [2024, 0, 0, "B", 5, 2, 100, 30],
     ]);
     expect(r.map(x => x.partido)).toEqual(["B", "A"]);
+  });
+});
+
+describe("partidosPorVotoDeLegenda", () => {
+  it("ordena pelo total de votos de legenda, somando os estados, e deixa de fora quem não teve nenhum", () => {
+    const r = partidosPorVotoDeLegenda([
+      [2022, 0, 2, "PT", 10, 0, 1000, 115],
+      [2022, 1, 2, "PT", 2, 0, 500, 20],
+      [2022, 0, 2, "PL", 11, 0, 2000, 44],
+      [2022, 0, 2, "PCO", 0, 0, 30, 0],
+    ]);
+    expect(r.map(x => [x.partido, x.votosLegenda, x.eleitos])).toEqual([
+      ["PT", 135, 12],
+      ["PL", 44, 11],
+    ]);
   });
 });
